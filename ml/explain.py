@@ -1,13 +1,14 @@
 """SHAP-based explanations converted into plain-language fraud reasons.
 
-Primary path uses the shap package (TreeExplainer). If shap is unavailable we
-fall back to XGBoost's built-in TreeSHAP contributions (pred_contribs), which
-are mathematically identical for tree models.
+Fast path uses XGBoost's built-in TreeSHAP contributions (pred_contribs, C++).
+Set RISKLENS_USE_SHAP=1 to route through the shap package's TreeExplainer
+instead; both compute the same values for tree ensembles.
 """
 
 from __future__ import annotations
 
 import math
+import os
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -68,27 +69,29 @@ class Explainer:
         self.booster = Booster()
         self.booster.load_model(str(model_path))
         self._explainer: Any = None
-        try:
-            import shap
+        # XGBoost's native pred_contribs computes TreeSHAP in C++ (fast path).
+        # Set RISKLENS_USE_SHAP=1 to use the shap package's Python wrapper instead.
+        if os.environ.get("RISKLENS_USE_SHAP") == "1":  # pragma: no cover
+            try:
+                import shap
 
-            self._explainer = shap.TreeExplainer(self.booster)
-        except Exception:  # pragma: no cover - depends on optional install
-            self._explainer = None
+                self._explainer = shap.TreeExplainer(self.booster)
+            except Exception:
+                self._explainer = None
 
     def contributions(self, feats: dict[str, float]) -> np.ndarray:
         """Per-feature SHAP values (log-odds), last column is the base value."""
         x = np.array([[float(feats.get(n, 0.0)) for n in self.feature_names]])
         if self._explainer is not None:
-            out = np.asarray(self._explainer.shap_values(x))
-            return out.reshape(-1)
+            arr = np.asarray(self._explainer.shap_values(x))
+            arr = arr[0][:, 1] if arr.ndim == 3 else arr.reshape(-1)
+            return arr[: len(self.feature_names)]
         from xgboost import DMatrix
 
-        margin = self.booster.predict(
-            DMatrix(x, feature_names=self.feature_names),
-            output_margin=True,
-            pred_contribs=True,
-        )
-        return np.asarray(margin).reshape(-1)[:-1]  # drop bias column
+        contribs = np.asarray(
+            self.booster.predict(DMatrix(x, feature_names=self.feature_names), pred_contribs=True)
+        ).reshape(-1)
+        return contribs[: len(self.feature_names)]  # drop trailing bias column
 
     def top_reasons(self, feats: dict[str, float], k: int = TOP_K) -> list[Reason]:
         """Top-k features by absolute SHAP impact, as plain-language reasons."""

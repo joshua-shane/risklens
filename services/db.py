@@ -92,6 +92,29 @@ def engine_from_url(url: str | None = None, **kw: Any) -> Engine:
     url = url or os.environ.get("DATABASE_URL", "sqlite:///risklens.db")
     if url.startswith("sqlite"):
         kw.setdefault("connect_args", {"check_same_thread": False})
+        if "mode=memory" in url:
+            # shared-cache in-memory DB (benchmark mode); real concurrency
+            # comes from multiple pooled connections, not one shared handle
+            kw["connect_args"]["uri"] = True
+        engine = create_engine(url, pool_pre_ping=False, **kw)
+        from sqlalchemy import event
+
+        @event.listens_for(engine, "connect")
+        def _pragmas(
+            dbapi_conn, _record
+        ):  # WAL + NORMAL: concurrent readers, fewer fsyncs (dev only)
+            dbapi_conn.isolation_level = None  # we manage BEGIN ourselves (SQLAlchemy recipe)
+            dbapi_conn.execute("PRAGMA journal_mode=WAL")
+            dbapi_conn.execute("PRAGMA synchronous=NORMAL")
+            dbapi_conn.execute("PRAGMA busy_timeout=5000")
+
+        @event.listens_for(engine, "begin")
+        def _begin_immediate(
+            conn,
+        ) -> None:  # take the write lock up front; avoids upgrade deadlocks
+            conn.exec_driver_sql("BEGIN IMMEDIATE")
+
+        return engine
     return create_engine(url, pool_pre_ping=True, **kw)
 
 

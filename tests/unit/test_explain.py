@@ -56,3 +56,14 @@ def test_reasons_serialisable(explainer: Explainer) -> None:
     feats = dict.fromkeys(FEATURE_NAMES, 1.0)
     payload = reasons_to_dicts(explainer.top_reasons(feats))
     assert json.loads(json.dumps(payload))[0]["text"]
+
+
+def test_shap_package_path_agrees_with_native(explainer: Explainer) -> None:
+    """shap.TreeExplainer values match XGBoost's native TreeSHAP contribs."""
+    shap = pytest.importorskip("shap")
+    feats = dict.fromkeys(FEATURE_NAMES, 2.0)
+    native = explainer.contributions(feats)
+    explainer._explainer = shap.TreeExplainer(explainer.booster)
+    via_shap = explainer.contributions(feats)
+    assert np.argmax(np.abs(native)) == np.argmax(np.abs(via_shap))
+    assert np.allclose(native, via_shap, atol=1e-4)

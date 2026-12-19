@@ -14,6 +14,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 from sqlalchemy import Engine, select
 
 from ml.decide import RuleConfig, Thresholds, apply_rules, classify
@@ -43,6 +44,7 @@ class ScoringPipeline:
         self.features = FeatureStore(redis_client)
         self.model = XGBClassifier()
         self.model.load_model(str(model_path))
+        self._booster = self.model.get_booster()  # raw API: no sklearn overhead per request
         meta = json.loads(Path(metadata_path).read_text())
         self.feature_names: list[str] = list(meta.get("feature_names", FEATURE_NAMES))
         self.thresholds = Thresholds(
@@ -66,8 +68,8 @@ class ScoringPipeline:
             reasons = [{"feature": "rule", "value": 1.0, "impact": 1.0, "text": rule}]
         else:
             rule = None
-            x = [feature_vector(feats)]
-            score = float(self.model.predict_proba(x)[0][1])
+            x = np.asarray(feature_vector(feats), dtype=np.float32).reshape(1, -1)
+            score = float(np.ravel(self._booster.inplace_predict(x, validate_features=False))[0])
             decision = classify(score, self.thresholds)
             reasons = reasons_to_dicts(self.explainer.top_reasons(feats))
 
