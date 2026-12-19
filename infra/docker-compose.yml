@@ -38,7 +38,8 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://risklens:risklens@postgres:5432/risklens
       REDIS_URL: redis://redis:6379/0
-      RISKLENS_API_KEYS: ${RISKLENS_API_KEYS:-dev-key-change-me}
+      USE_FAKEREDIS: "false"
+      API_KEYS: ${API_KEYS:-dev-key-change-me}
     ports: ["8000:8000"]
     depends_on:
       postgres: {condition: service_healthy}
@@ -51,6 +52,7 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://risklens:risklens@postgres:5432/risklens
       REDIS_URL: redis://redis:6379/0
+      USE_FAKEREDIS: "false"
     depends_on:
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}
@@ -71,6 +73,7 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://risklens:risklens@postgres:5432/risklens
       REDIS_URL: redis://redis:6379/0
+      USE_FAKEREDIS: "false"
     ports: ["8501:8501"]
     depends_on:
       postgres: {condition: service_healthy}
