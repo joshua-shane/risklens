@@ -62,4 +62,8 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.11", cache: pip}
       - run: pip install -e ".[ml,dev,db]"
+      - name: Alembic migrate
+        run: alembic -c infra/alembic.ini upgrade head
+      - name: Train small model for integration run
+        run: python -m ml.train --rows 5000 --no-mlflow --no-smote --output models
       - run: pytest -m integration
