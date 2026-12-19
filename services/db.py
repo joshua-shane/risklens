@@ -39,6 +39,7 @@ class Decision(Base):
     decision: Mapped[str] = mapped_column(String(8), index=True)
     rule: Mapped[str | None] = mapped_column(String(64), nullable=True)
     reasons: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
+    features: Mapped[dict[str, float]] = mapped_column(JSON, default=dict)
     latency_ms: Mapped[float] = mapped_column(Float, default=0.0)
     model_version: Mapped[str] = mapped_column(String(32), default="dev")
     idempotency_key: Mapped[str | None] = mapped_column(String(128), nullable=True, unique=True)
