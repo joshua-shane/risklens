@@ -1,3 +1,5 @@
+<img src="assets/header.svg" width="100%" alt="risklens by Joshua Shane — Cybersecurity x Fintech"/>
+
 <div align="center">
 
 # 🛡️ RiskLens
