@@ -1,0 +1,65 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[ml,dev,db]"
+      - name: Lint (ruff)
+        run: ruff check services ml audit tests
+      - name: Type-check (mypy)
+        run: mypy services ml audit
+      - name: Tests + coverage gate
+        run: pytest -m "not integration" --cov --cov-report=term-missing
+      - name: Train smoke (tiny dataset)
+        run: python -m ml.train --source synthetic --rows 2000 --no-mlflow --output /tmp/models
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: checks
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build images
+        run: |
+          docker build -f infra/Dockerfile.api -t risklens-api .
+          docker build -f infra/Dockerfile.worker -t risklens-worker .
+          docker build -f infra/Dockerfile.simulator -t risklens-simulator .
+          docker build -f infra/Dockerfile.dashboard -t risklens-dashboard .
+
+  integration:
+    runs-on: ubuntu-latest
+    needs: checks
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: {POSTGRES_USER: risklens, POSTGRES_PASSWORD: risklens, POSTGRES_DB: risklens}
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 3s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://risklens:risklens@localhost:5432/risklens
+      REDIS_URL: redis://localhost:6379/0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11", cache: pip}
+      - run: pip install -e ".[ml,dev,db]"
+      - run: pytest -m integration

@@ -1,0 +1,10 @@
+FROM python:3.11-slim AS base
+WORKDIR /app
+ENV PIP_NO_CACHE_DIR=1 PYTHONUNBUFFERED=1
+COPY pyproject.toml README.md ./
+COPY services ./services
+COPY ml ./ml
+RUN pip install -e ".[ml,db]"
+
+FROM base AS simulator
+CMD ["python", "-m", "services.simulator.generate", "--stream"]
