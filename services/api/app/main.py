@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from sqlalchemy import Engine
@@ -136,6 +136,15 @@ def create_app(
             }
         metrics.observe(out["decision"], out["score"], out["latency_ms"])
         return ScoreResponse(**out, replayed=bool(out.get("replayed", False)))
+
+    @app.get("/v1/decisions", response_model=list[DecisionDetail], dependencies=AUTH)
+    def list_decisions(
+        limit: int = 50, decision: Literal["APPROVE", "REVIEW", "BLOCK"] | None = None
+    ) -> list[DecisionDetail]:
+        from services.api.app.schemas import decision_row_to_detail
+
+        rows = app.state.pipeline.list_decisions(limit=limit, decision=decision)
+        return [DecisionDetail(**decision_row_to_detail(r)) for r in rows]
 
     @app.get("/v1/decisions/{decision_id}", response_model=DecisionDetail, dependencies=AUTH)
     def get_decision(decision_id: str) -> DecisionDetail:

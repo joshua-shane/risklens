@@ -141,6 +141,16 @@ def test_get_decision_detail(make_client_only) -> None:
     assert make_client_only.get("/v1/decisions/missing", headers=HEADERS).status_code == 404
 
 
+def test_list_decisions(make_client_only) -> None:
+    for i in range(3):
+        make_client_only.post("/v1/score", json=txn(txn_id=f"L{i}"), headers=HEADERS)
+    r = make_client_only.get("/v1/decisions?limit=2", headers=HEADERS)
+    assert r.status_code == 200 and len(r.json()) == 2
+    filt = make_client_only.get("/v1/decisions?decision=BLOCK", headers=HEADERS).json()
+    assert all(d["decision"] == "BLOCK" for d in filt)
+    assert make_client_only.get("/v1/decisions?decision=nope", headers=HEADERS).status_code == 422
+
+
 def test_audit_proof_endpoint(make_client_only) -> None:
     ids = [
         make_client_only.post("/v1/score", json=txn(txn_id=f"a{i}"), headers=HEADERS).json()[

@@ -146,3 +146,11 @@ class ScoringPipeline:
     def get_by_idempotency(self, key: str) -> Decision | None:
         with self.session_factory() as s:
             return s.scalar(select(Decision).where(Decision.idempotency_key == key))
+
+    def list_decisions(self, limit: int = 50, decision: str | None = None) -> list[Decision]:
+        """Most recent decisions, optionally filtered by outcome."""
+        stmt = select(Decision).order_by(Decision.created_at.desc()).limit(min(limit, 500))
+        if decision:
+            stmt = stmt.where(Decision.decision == decision)
+        with self.session_factory() as s:
+            return list(s.scalars(stmt))
