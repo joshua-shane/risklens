@@ -58,6 +58,21 @@ def _mk_audit_db(dir_path, name: str, tamper: bool) -> str:
     return url
 
 
+def test_publish_stream_fakeredis(monkeypatch) -> None:
+    import fakeredis
+
+    import services.simulator.generate as gen
+    from ml.data.simulator import TransactionSimulator
+
+    fake = fakeredis.FakeStrictRedis()
+    monkeypatch.setattr(
+        gen.redis, "Redis", type("R", (), {"from_url": staticmethod(lambda url: fake)})
+    )
+    rows = TransactionSimulator(seed=4, fraud_rate=0.05).generate(30)
+    assert gen.publish_stream(rows, "redis://fake", stream="t") == 30
+    assert fake.xlen("t") == 30
+
+
 def test_verify_cli_clean(tmp_path) -> None:
     url = _mk_audit_db(tmp_path, "clean.db", tamper=False)
     assert verify_main(["--database-url", url]) == 0
