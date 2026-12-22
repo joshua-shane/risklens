@@ -11,6 +11,7 @@ Endpoints:
 from __future__ import annotations
 
 import logging
+import uuid
 from pathlib import Path
 from typing import Any, Literal
 
@@ -75,6 +76,15 @@ def create_app(
     from services.api.app.auth import TokenBucket
 
     app.state.limiter = TokenBucket(settings.rate_limit_rps, settings.rate_limit_burst)
+
+    @app.middleware("http")
+    async def request_id(request: Request, call_next):  # type: ignore[no-untyped-def]
+        """Echo or mint X-Request-Id so logs, responses and support tickets align."""
+        rid = request.headers.get("X-Request-Id") or uuid.uuid4().hex[:16]
+        request.state.request_id = rid
+        response = await call_next(request)
+        response.headers["X-Request-Id"] = rid
+        return response
 
     @app.middleware("http")
     async def count_requests(request: Request, call_next):  # type: ignore[no-untyped-def]

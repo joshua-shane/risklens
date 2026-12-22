@@ -64,6 +64,13 @@ def txn(**over) -> dict:
     return base
 
 
+def test_request_id_minted_and_echoed(make_client_only) -> None:
+    r = make_client_only.get("/health")
+    assert len(r.headers.get("X-Request-Id", "")) == 16
+    r2 = make_client_only.get("/health", headers={"X-Request-Id": "trace-abc"})
+    assert r2.headers["X-Request-Id"] == "trace-abc"
+
+
 def test_health_is_public(make_client_only) -> None:
     client = make_client_only
     r = client.get("/health")
