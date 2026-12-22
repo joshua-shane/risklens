@@ -72,6 +72,42 @@ def test_consume_batch_scores_and_acks(model_dir, tmp_path) -> None:
     assert pending["pending"] == 0
 
 
+def test_ensure_group_idempotent_and_pending_replay(model_dir, tmp_path) -> None:
+    from services.worker.consumer import GROUP, STREAM
+
+    settings = Settings(
+        database_url=f"sqlite:///{tmp_path / 'g.db'}",
+        use_fakeredis=True,
+        model_path=str(model_dir / "xgb_fraud.json"),
+        metadata_path=str(model_dir / "metadata.json"),
+    )
+    pipeline = build_pipeline(settings)
+    r = pipeline.features.redis
+    ensure_group(r)
+    ensure_group(r)  # BUSYGROUP must be swallowed
+    r.xadd(
+        STREAM,
+        {
+            "payload": json.dumps(
+                {
+                    "txn_id": "g1",
+                    "payer_id": "p",
+                    "payee_id": "q",
+                    "amount": 10,
+                    "timestamp": 1_770_000_000,
+                    "device_id": "d",
+                    "geo": "blr",
+                    "channel": "P2P",
+                }
+            )
+        },
+    )
+    assert consume_batch(pipeline, r, count=5, block_ms=10) == 1
+    # unacked delivery would replay; here it is acked, so a second pass is empty
+    assert consume_batch(pipeline, r, count=5, block_ms=10) == 0
+    assert r.xpending(STREAM, GROUP)["pending"] == 0
+
+
 def test_bad_payload_is_skipped_not_fatal(model_dir, tmp_path) -> None:
     settings = Settings(
         database_url=f"sqlite:///{tmp_path / 'bad.db'}",
