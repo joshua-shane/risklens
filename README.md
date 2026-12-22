@@ -156,6 +156,7 @@ sequenceDiagram
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
 | `POST` | `/v1/score` | ✅ | Score a payment; honours `Idempotency-Key`; returns decision, score, SHAP reasons, latency |
+| `GET` | `/v1/decisions` | ✅ | Recent decisions; `limit` + `decision=APPROVE\|REVIEW\|BLOCK` filters |
 | `GET` | `/v1/decisions/{id}` | ✅ | Full decision record (features, reasons, model version) |
 | `GET` | `/v1/audit/proof/{id}` | ✅ | Merkle inclusion proof for the decision |
 | `GET` | `/health` | — | Liveness |

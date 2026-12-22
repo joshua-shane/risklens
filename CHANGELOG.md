@@ -3,6 +3,23 @@
 All notable changes to RiskLens. Format loosely follows Keep a Changelog;
 versions are milestone-based.
 
+## [Unreleased] — 2026-12-22
+
+### Added
+
+- `GET /v1/decisions` — recent-decision list endpoint with `limit` and
+  `decision` filters (auth + rate limit applied like all v1 routes).
+- `X-Request-Id` correlation middleware: echoes caller-supplied ids or mints
+  one per request, returned on every response.
+- `ml.evaluate.pattern_breakdown` — per-fraud-pattern recall and share, so
+  regressions can be attributed to velocity/mule/device/odd-hour cohorts.
+- `.dockerignore` for lean, reproducible image build contexts.
+- Contributor docs: operations runbook, changelog, contributing guide.
+
+### Fixed
+
+- Declared `prometheus-client` in project dependencies (CI caught it).
+
 ## [0.1.0] — 2026-12-19
 
 Initial production-style monorepo.
