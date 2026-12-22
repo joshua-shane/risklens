@@ -62,6 +62,28 @@ def tune_threshold(
     return {"constraint_met": False, **fallback}
 
 
+def pattern_breakdown(
+    patterns: list[str | None], y_true: np.ndarray, y_hat: np.ndarray
+) -> dict[str, dict[str, float]]:
+    """Recall and share per fraud pattern among labelled-fraud rows.
+
+    `patterns` is the simulator's fraud_pattern column aligned to y_true;
+    legitimate rows carry None.
+    """
+    out: dict[str, dict[str, float]] = {}
+    total_fraud = int(np.sum(y_true)) or 1
+    for name in sorted({p for p in patterns if p}):
+        mask = np.array([p == name for p in patterns]) & (np.asarray(y_true) == 1)
+        caught = int(np.sum(mask & (np.asarray(y_hat) == 1)))
+        count = int(np.sum(mask))
+        out[name] = {
+            "count": float(count),
+            "recall": caught / count if count else 0.0,
+            "share_of_fraud": count / total_fraud,
+        }
+    return out
+
+
 def save_plots(
     y_true: np.ndarray, y_score: np.ndarray, out_dir: str, prefix: str = "val"
 ) -> list[str]:

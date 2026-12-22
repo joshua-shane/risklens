@@ -37,6 +37,19 @@ def test_tune_threshold_meets_constraints() -> None:
     assert t["recall"] >= 0.95 and t["false_positive_rate"] <= 0.01
 
 
+def test_pattern_breakdown() -> None:
+    from ml.evaluate import pattern_breakdown
+
+    patterns = [None, None, "velocity_burst", "velocity_burst", "mule_ring", "odd_hour"]
+    y = np.array([0, 0, 1, 1, 1, 1])
+    y_hat = np.array([0, 0, 1, 0, 1, 0])
+    b = pattern_breakdown(patterns, y, y_hat)
+    assert b["velocity_burst"] == {"count": 2.0, "recall": 0.5, "share_of_fraud": 0.5}
+    assert b["mule_ring"]["recall"] == 1.0
+    assert b["odd_hour"]["recall"] == 0.0
+    assert pattern_breakdown([None, None], np.array([0, 0]), np.array([0, 0])) == {}
+
+
 def test_tune_threshold_infeasible_falls_back_to_f1() -> None:
     y = np.array([0, 0, 1, 1])
     s = np.array([0.9, 0.8, 0.1, 0.2])  # inverted ranking: constraints impossible
